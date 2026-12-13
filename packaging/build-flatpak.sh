@@ -90,6 +90,9 @@ if [ -n "$BASE_REPO" ]; then
     # is 0), so the repository never grows beyond the newest commit of each
     # branch plus the one being added. Clients update from any older commit
     # all the same: they fetch the new commit, not the history behind it.
+    # ostree creates the repository folder but not the ones above it, which a
+    # fresh checkout does not have yet.
+    mkdir -p "$(dirname "$REPO_DIR")"
     ostree init --repo="$REPO_DIR" --mode=archive-z2
     # Only a plain 404 means there is nothing to keep. Any other failure stops
     # the build, since publishing from an empty start would delete the branch
