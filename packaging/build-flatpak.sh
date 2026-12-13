@@ -141,6 +141,23 @@ install -Dm644 "$SCRIPT_DIR/$APP_ID.desktop" \
 install -Dm644 "$SCRIPT_DIR/$APP_ID.metainfo.xml" \
     "$BUILD_DIR/files/share/metainfo/$APP_ID.metainfo.xml"
 
+# A beta installed beside the release is a second entry in Discover and may be
+# the one in the application menu, so it says which it is. Only the copies in
+# the build are renamed; the stable branch keeps plain "RenPyDeck".
+if [ "$APP_BRANCH" = beta ]; then
+    BETA_NAME="RenPyDeck (beta)"
+    sed -i "s|^Name=RenPyDeck\$|Name=$BETA_NAME|" \
+        "$BUILD_DIR/files/share/applications/$APP_ID.desktop"
+    sed -i "s|^  <name>RenPyDeck</name>\$|  <name>$BETA_NAME</name>|" \
+        "$BUILD_DIR/files/share/metainfo/$APP_ID.metainfo.xml"
+    if ! grep -qx "Name=$BETA_NAME" "$BUILD_DIR/files/share/applications/$APP_ID.desktop" ||
+        ! grep -qx "  <name>$BETA_NAME</name>" \
+            "$BUILD_DIR/files/share/metainfo/$APP_ID.metainfo.xml"; then
+        echo "Could not name the beta build: the app's name lines have changed" >&2
+        exit 1
+    fi
+fi
+
 # Icon -> /app/share/icons/hicolor/scalable/apps/<app-id>.svg
 install -Dm644 "$SCRIPT_DIR/$APP_ID.svg" \
     "$BUILD_DIR/files/share/icons/hicolor/scalable/apps/$APP_ID.svg"

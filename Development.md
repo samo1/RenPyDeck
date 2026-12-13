@@ -295,6 +295,9 @@ It makes no commit, tag or GitHub release. Its version comes from `git describe`
 `packaging/set-version.py --dev`: `0.4.0+3.g3a15bd6` is the third commit after `v0.4.0`. The
 version is written into the checkout for the build only, so Discover shows which build is
 installed. On a release's own commit, the beta is simply that release's version.
+A beta build is also named **RenPyDeck (beta)**. `build-flatpak.sh` renames the copies of
+the desktop entry and the metainfo inside the build, so Discover lists two distinct entries
+when both branches are installed, and the menu shows which one it starts.
 
 To test on the Deck, open `sk.meluzina.RenPyDeck-beta.flatpakref` from the repository
 website once, in Desktop Mode. Discover installs the `beta` branch from the same `renpydeck`
