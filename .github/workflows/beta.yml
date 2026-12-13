@@ -41,7 +41,7 @@ jobs:
               org.gnome.Platform//49 org.gnome.Sdk//49
 
       - name: Check out main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0 # the tags, which the beta version is named after
@@ -57,7 +57,7 @@ jobs:
 
       - name: Find the Pages address
         id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Import the signing key
         env:
@@ -82,10 +82,10 @@ jobs:
         run: ./packaging/make-site.sh site "${{ steps.pages.outputs.base_url }}/"
 
       - name: Upload the repository site
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
       - name: Publish the repository site
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
