@@ -43,6 +43,7 @@ RenPyDeck/
 │       ├── __main__.py             #   enables `python -m renpydeck`
 │       ├── app.py                  #   GTK 4 application + main window
 │       ├── config.py               #   INI configuration (folder locations)
+│       ├── dragscroll.js           #   drag/flick scrolling inside an HTML game
 │       ├── folderchooser.py        #   in-window folder browser (no portal)
 │       ├── games.py                #   scans both folders into the game list
 │       ├── installer.py            #   unpacking + permission fixing
@@ -485,6 +486,23 @@ Things the code depends on:
   `xdotool mousemove --window`, then press *Exit*. Committed code crashed Xwayland in 4 of
   5 runs, the fixed code in none. Autoplay is allowed, since games start their music before the first
   click.
+- **Dragging scrolls an HTML game:** in gaming mode the touchscreen reaches the page as a
+  mouse, and a mouse drag selects text instead of scrolling. `dragscroll.js`, a user script
+  injected at document start into every frame, does in the page what `touchscroll.py` does
+  for the library. A primary-button drag scrolls the nearest element under it that can
+  scroll that way, the page included, and a flick glides to a stop. A press becomes a scroll
+  only after moving 8 px. After that, the click the release would cause is swallowed and the
+  selection is cleared, so a tap still clicks and a drag that starts on a link does not
+  follow it. Where nothing can scroll, the drag is left to the page. Form fields, canvases
+  and `draggable="true"` elements keep their own drags, and the default dragging of images
+  and links is stopped. Real touch and pen input is not handled, because WebKit scrolls by
+  touch itself.
+
+  To test it, run a long page with a button and a scrolling box under nested gamescope and
+  drive it with `xdotool mousedown`/`mousemove`/`mouseup`. Before the change, a drag
+  selected text and a drag released on the button clicked it. After it, the page and the
+  box scroll, and only taps click. `xdotool` input does not reach Xwayland windows on the
+  GNOME desktop, so gamescope is needed.
 - **Only *Quit game* ends a game:** the page is created with `can-pop` off. That hides the
   back button and disables the edge swipe, the Escape shortcut and `navigation.pop`. A
   game uses Escape itself, and a stray swipe on the Deck's touchscreen would discard

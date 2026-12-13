@@ -23,6 +23,10 @@ the story, so two games do not mix.
 The game stays offline and in place: following a link off the game (to the
 author's Patreon, say) or into a new window is refused, since in gaming mode
 there is no browser to come back from.
+
+Dragging the page scrolls it, as it does the library's lists: in gaming mode the
+Deck's touchscreen reaches the page as a mouse, whose drag would only select
+text. ``dragscroll.js``, injected into every frame, turns it into scrolling.
 """
 
 import sys
@@ -72,6 +76,9 @@ _MIME_TYPES = {
     ".otf": "font/otf",
     ".wasm": "application/wasm",
 }
+
+#: The drag-to-scroll script injected into every page (see the module docs).
+_DRAG_SCROLL = (Path(__file__).parent / "dragscroll.js").read_text(encoding="utf-8")
 
 #: Addresses a game may navigate to without leaving itself.
 _LOCAL_PREFIXES = (f"{SCHEME}:", "about:", "data:", "blob:")
@@ -176,8 +183,19 @@ class WebGamePage(Adw.NavigationPage):
         quit_button.connect("clicked", self._on_quit_clicked)
         header.pack_start(quit_button)
 
+        content = WebKit.UserContentManager()
+        content.add_script(
+            WebKit.UserScript.new(
+                _DRAG_SCROLL,
+                WebKit.UserContentInjectedFrames.ALL_FRAMES,
+                WebKit.UserScriptInjectionTime.START,
+                None,
+                None,
+            )
+        )
         self.view = WebKit.WebView(
             network_session=self.server.session,
+            user_content_manager=content,
             # Games play their music from the first screen, before any click.
             website_policies=WebKit.WebsitePolicies(
                 autoplay=WebKit.AutoplayPolicy.ALLOW
