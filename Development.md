@@ -219,8 +219,10 @@ bubblewrap to create namespaces. In order, it:
    metainfo with `packaging/set-version.py`. A `<release>` entry for the version that is
    already there, with release notes written by hand, is kept as it is. A version older
    than the newest release in the metainfo is refused;
-3. builds the Flatpak signed with the repository key, then lays out the repository website
-   with `packaging/make-site.sh`;
+3. builds the Flatpak signed with the repository key as the repository's `stable` branch,
+   on top of the repository as it is published now (see
+   [The Flatpak repository](#the-flatpak-repository)), then lays out the repository
+   website with `packaging/make-site.sh`;
 4. commits the version change to `main`, tags it `v<version>`, and pushes both together;
 5. creates the GitHub release, with notes generated from the commits and
    `RenPyDeck-<version>.flatpak` attached;
@@ -239,11 +241,27 @@ The website at `https://samo1.github.io/RenPyDeck/` serves:
 | `repo/` | the Flatpak (OSTree) repository |
 | `renpydeck.flatpakrepo` | adds the repository as a source (opened in Discover, it offers to add it) |
 | `sk.meluzina.RenPyDeck.flatpakref` | installs the app and adds the source in one step |
-| `index.html` | a landing page linking the two |
+| `sk.meluzina.RenPyDeck-beta.flatpakref` | the same for the `beta` branch (see [Beta builds](#beta-builds)) |
+| `index.html` | a landing page linking them |
 
-The repository is **rebuilt from scratch for every release** and holds only the latest
-version. A client updates from whatever commit it has installed, so no history has to be
-stored anywhere. The single-file bundle records the repository's URL and key
+The repository carries two **branches**: `stable`, the latest release, and `beta`, a test
+build of `main`. Updates never cross from one branch to the other, so users of the releases
+never see a beta. The `.flatpakrepo` names `stable` as the default branch.
+
+Each publish **replaces only its own branch**. `build-flatpak.sh` starts from a mirror of
+the published repository (`RENPYDECK_BASE_REPO`, pulled with `ostree pull --mirror` and
+checked against the signing key), exports the new build into it and re-signs the summary.
+The other branch keeps its exact commit. That matters because a rebuild is a new commit even
+from unchanged source, since the commit records when it was built. Rebuilding `stable` on
+every beta publish would offer every user a pointless update. Only the newest commit of each
+branch is pulled, so the repository never holds more than that plus the commit being added.
+A client updates from whatever commit it has installed, so no further history is needed.
+When the URL answers 404, as on the very first publish, the build starts from an empty
+repository. Any other failure to reach it stops the build: deploying from an empty start
+would delete the other branch. The two workflows share the concurrency group `flatpak-repo`,
+so one never deploys over a repository the other is still building on.
+
+The single-file bundle records the repository's URL and key
 (`build-bundle --repo-url --gpg-keys`), so an install from the bundle is updated from the
 repository as well, under a remote named `renpydeck-origin`. The bundle also names Flathub
 as the place to get the GNOME runtime from (`--runtime-repo`).
@@ -263,6 +281,41 @@ RENPYDECK_GPG_KEY=<key id> RENPYDECK_REPO_URL=http://localhost:8000/repo/ \
 RENPYDECK_GPG_KEY=<key id> ./packaging/make-site.sh site http://localhost:8000/
 python3 -m http.server --directory site
 ```
+
+### Beta builds
+
+The **Beta** workflow (`.github/workflows/beta.yml`) publishes the tip of `main` as the
+`beta` branch, for testing on the Deck before a release:
+
+```bash
+gh workflow run beta.yml
+```
+
+It makes no commit, tag or GitHub release. Its version comes from `git describe` through
+`packaging/set-version.py --dev`: `0.4.0+3.g3a15bd6` is the third commit after `v0.4.0`. The
+version is written into the checkout for the build only, so Discover shows which build is
+installed. On a release's own commit, the beta is simply that release's version.
+
+To test on the Deck, open `sk.meluzina.RenPyDeck-beta.flatpakref` from the repository
+website once, in Desktop Mode. Discover installs the `beta` branch from the same `renpydeck`
+source and updates it to each later beta, like any other update. The beta is installed
+beside `stable` and becomes the current branch, so the menu entry starts it. It shares
+`~/.var/app/sk.meluzina.RenPyDeck`, settings and saves, with the release. A beta that
+changes how data is stored changes it for the release on that machine as well. A Steam
+shortcut that names `--branch=stable` in its launch options has to drop it, or name `beta`.
+Uninstalling the beta, or `flatpak make-current sk.meluzina.RenPyDeck stable`, goes back
+to the release.
+
+A release does not touch `beta`, so right after one the beta is older than the release
+until the next beta run. Running Beta then is optional, since `main` and the release are
+the same commit at that point.
+
+To rehearse both workflows locally, generate a throwaway key in a temporary `GNUPGHOME` and
+serve a folder at `http://localhost:8000/`. Run `build-flatpak.sh` with `RENPYDECK_BRANCH`,
+and with `RENPYDECK_REPO_URL` and `RENPYDECK_BASE_REPO` both set to
+`http://localhost:8000/repo/`. Then run `make-site.sh` and copy the site into the served
+folder. A separate installation, `FLATPAK_USER_DIR=<folder> flatpak --user …`, can install
+from it and check which branch is offered an update, without touching your own Flatpaks.
 
 ### One-time setup
 

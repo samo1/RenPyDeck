@@ -14,11 +14,16 @@
 #                                      opening it in Discover offers to add it
 #   sk.meluzina.RenPyDeck.flatpakref   installs the app and adds the source in
 #                                      one go
-#   index.html, icon.svg               a landing page linking the two
+#   sk.meluzina.RenPyDeck-beta.flatpakref
+#                                      the same for the beta branch: test
+#                                      builds of main, for testers only
+#   index.html, icon.svg               a landing page linking them
 #
-# The repository is rebuilt from scratch for every release and holds only the
-# latest version; clients update from whatever commit they have, so no history
-# needs to be kept.
+# The repository holds the newest commit of the stable branch (the latest
+# release) and of the beta branch. Each publish starts from the repository as
+# it is published and replaces only the branch it built (see RENPYDECK_BASE_REPO
+# in build-flatpak.sh); clients update from whatever commit they have, so no
+# further history needs to be kept.
 #
 set -euo pipefail
 
@@ -31,7 +36,6 @@ SITE_URL="${2%/}/"
 GPG_KEY="${RENPYDECK_GPG_KEY:?set RENPYDECK_GPG_KEY to the key the repository was signed with}"
 
 APP_ID="sk.meluzina.RenPyDeck"
-APP_BRANCH="stable"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_DIR="$PROJECT_ROOT/build/flatpak-repo"
@@ -61,15 +65,19 @@ Url=${SITE_URL}repo/
 Homepage=https://github.com/samo1/RenPyDeck
 Comment=Game manager and launcher for Ren'Py games on the Steam Deck
 Icon=${SITE_URL}icon.svg
-DefaultBranch=$APP_BRANCH
+DefaultBranch=stable
 GPGKey=$GPG_KEY_BASE64
 EOF
 
-cat > "$SITE_DIR/$APP_ID.flatpakref" <<EOF
+# One install link per branch. Both suggest the same remote name, so a tester
+# who already has the stable branch gets the beta from the same source.
+write_flatpakref() {
+    local file="$1" branch="$2" title="$3"
+    cat > "$SITE_DIR/$file" <<EOF
 [Flatpak Ref]
 Name=$APP_ID
-Branch=$APP_BRANCH
-Title=RenPyDeck
+Branch=$branch
+Title=$title
 Url=${SITE_URL}repo/
 SuggestRemoteName=renpydeck
 Homepage=https://github.com/samo1/RenPyDeck
@@ -78,6 +86,9 @@ RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
 IsRuntime=false
 GPGKey=$GPG_KEY_BASE64
 EOF
+}
+write_flatpakref "$APP_ID.flatpakref" stable "RenPyDeck"
+write_flatpakref "$APP_ID-beta.flatpakref" beta "RenPyDeck (beta)"
 
 cat > "$SITE_DIR/index.html" <<EOF
 <!doctype html>
@@ -114,6 +125,13 @@ instead and install RenPyDeck from Discover afterwards.</p>
 
 <p>A single-file bundle of every version is attached to its
 <a href="https://github.com/samo1/RenPyDeck/releases">release on GitHub</a>.</p>
+
+<h2>Beta builds</h2>
+<p>Test builds of the work since the latest release, which may be broken. Opening
+<a href="$APP_ID-beta.flatpakref">$APP_ID-beta.flatpakref</a> installs the beta
+branch, and Discover then updates it to each new test build. Updates never move an
+install from one branch to the other. The beta shares its settings and saves with the
+release; uninstall it to go back.</p>
 </body>
 </html>
 EOF

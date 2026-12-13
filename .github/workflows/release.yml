@@ -1,6 +1,7 @@
 # Release RenPyDeck: bump the version, build the Flatpak, tag the release,
 # attach the single-file bundle to a GitHub release and publish the Flatpak
-# repository on GitHub Pages.
+# repository on GitHub Pages. Only the repository's stable branch changes: the
+# beta branch (see beta.yml) is carried over as it was.
 #
 # Run it by hand from the Actions tab (or `gh workflow run release.yml -f
 # version=X.Y.Z`). See "Releasing" in Development.md for the one-time setup it
@@ -21,8 +22,10 @@ permissions:
   pages: write # deploy the Flatpak repository
   id-token: write # needed by actions/deploy-pages
 
+# Shared with beta.yml: both publish the one repository, and each starts from
+# what the other last deployed, so they must never run at the same time.
 concurrency:
-  group: release
+  group: flatpak-repo
   cancel-in-progress: false
 
 jobs:
@@ -42,7 +45,7 @@ jobs:
     steps:
       - name: Install Flatpak and the GNOME SDK
         run: |
-          dnf install -y flatpak appstream-compose gnupg2 python3 git gh
+          dnf install -y flatpak ostree curl appstream-compose gnupg2 python3 git gh
           flatpak remote-add --user --if-not-exists flathub \
               https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub \
@@ -91,7 +94,9 @@ jobs:
 
       - name: Build the Flatpak
         env:
+          RENPYDECK_BRANCH: stable
           RENPYDECK_REPO_URL: ${{ steps.pages.outputs.base_url }}/repo/
+          RENPYDECK_BASE_REPO: ${{ steps.pages.outputs.base_url }}/repo/
         run: ./packaging/build-flatpak.sh
 
       - name: Lay out the repository site

@@ -13,8 +13,8 @@
 # install it with:  flatpak install --user RenPyDeck.flatpak
 # The Flatpak repository it is bundled from is left in build/flatpak-repo.
 #
-# Two optional environment variables turn a local build into a release build
-# (see .github/workflows/release.yml):
+# Optional environment variables turn a local build into a published one (see
+# .github/workflows/release.yml and beta.yml):
 #
 #   RENPYDECK_GPG_KEY   GPG key id to sign the repository with (looked up in
 #                       $GNUPGHOME). Flatpak refuses to add an unsigned remote
@@ -24,6 +24,17 @@
 #                       records it, together with the signing key, so an
 #                       install from the bundle receives updates from there.
 #                       Needs RENPYDECK_GPG_KEY.
+#   RENPYDECK_BRANCH    Flatpak branch to build: "stable" (the default) for a
+#                       release, "beta" for a test build of main. Users only
+#                       ever update within the branch they installed.
+#   RENPYDECK_BASE_REPO URL of the repository as it is published now. The build
+#                       starts from a mirror of it and replaces only its own
+#                       branch, so publishing a beta leaves the stable branch's
+#                       commit exactly as it was, and the other way around.
+#                       Without it the repository starts empty. A URL with no
+#                       repository behind it yet (the first publish) counts as
+#                       empty. Needs RENPYDECK_GPG_KEY: the mirror is checked
+#                       against that key, and re-signed with it.
 #
 set -euo pipefail
 
@@ -39,11 +50,22 @@ if [ -n "$REPO_URL" ] && [ -z "$GPG_KEY" ]; then
     echo "RENPYDECK_REPO_URL needs RENPYDECK_GPG_KEY: a published repository must be signed" >&2
     exit 1
 fi
+BASE_REPO="${RENPYDECK_BASE_REPO:-}"
+if [ -n "$BASE_REPO" ] && [ -z "$GPG_KEY" ]; then
+    echo "RENPYDECK_BASE_REPO needs RENPYDECK_GPG_KEY: the repository is re-signed" >&2
+    exit 1
+fi
 GPG_SIGN=()
 [ -n "$GPG_KEY" ] && GPG_SIGN=(--gpg-sign="$GPG_KEY")
 
 APP_ID="sk.meluzina.RenPyDeck"
-APP_BRANCH="stable"
+APP_BRANCH="${RENPYDECK_BRANCH:-stable}"
+case "$APP_BRANCH" in
+    stable|beta) ;;
+    *) echo "RENPYDECK_BRANCH must be stable or beta, not '$APP_BRANCH'" >&2; exit 1 ;;
+esac
+# The branch a client picks when none is named: always the releases.
+DEFAULT_BRANCH="stable"
 RUNTIME_VERSION="49"
 SDK="org.gnome.Sdk"
 RUNTIME="org.gnome.Platform"
@@ -60,6 +82,38 @@ BUNDLE="$DIST_DIR/RenPyDeck.flatpak"
 echo ">> Cleaning previous build artifacts"
 rm -rf "$BUILD_DIR" "$REPO_DIR"
 mkdir -p "$DIST_DIR"
+
+if [ -n "$BASE_REPO" ]; then
+    BASE_REPO="${BASE_REPO%/}/"
+    echo ">> Starting from the published repository at $BASE_REPO"
+    # Only the commit each branch points at is fetched (ostree's default depth
+    # is 0), so the repository never grows beyond the newest commit of each
+    # branch plus the one being added. Clients update from any older commit
+    # all the same: they fetch the new commit, not the history behind it.
+    ostree init --repo="$REPO_DIR" --mode=archive-z2
+    # Only a plain 404 means there is nothing to keep. Any other failure stops
+    # the build, since publishing from an empty start would delete the branch
+    # this build does not replace.
+    STATUS=$(curl -sSL -o /dev/null -w '%{http_code}' "${BASE_REPO}config") || STATUS=error
+    case "$STATUS" in
+        200)
+            BASE_KEY="$PROJECT_ROOT/build/base-repo-key.gpg"
+            gpg --export "$GPG_KEY" > "$BASE_KEY"
+            ostree remote add --repo="$REPO_DIR" --gpg-import="$BASE_KEY" \
+                --set=gpg-verify-summary=true published "$BASE_REPO"
+            ostree pull --repo="$REPO_DIR" --mirror published
+            # The remote was only needed for the pull; it is not served.
+            ostree remote delete --repo="$REPO_DIR" published
+            ;;
+        404)
+            echo "   Nothing published there yet: starting from an empty repository"
+            ;;
+        *)
+            echo "Could not reach the published repository (HTTP $STATUS)" >&2
+            exit 1
+            ;;
+    esac
+fi
 
 echo ">> Initialising build directory"
 flatpak build-init "$BUILD_DIR" "$APP_ID" "$SDK" "$RUNTIME" "$RUNTIME_VERSION"
@@ -148,7 +202,7 @@ flatpak build-update-repo "${GPG_SIGN[@]}" \
     --title="RenPyDeck" \
     --comment="Game manager and launcher for Ren'Py games on the Steam Deck" \
     --homepage="https://github.com/samo1/RenPyDeck" \
-    --default-branch="$APP_BRANCH" \
+    --default-branch="$DEFAULT_BRANCH" \
     "$REPO_DIR"
 
 echo ">> Creating single-file bundle: $BUNDLE"

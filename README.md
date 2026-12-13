@@ -168,6 +168,11 @@ No terminal needed — do this in **Desktop Mode**:
 To install from the single-file bundle instead, download `RenPyDeck-<version>.flatpak` from
 the releases page, double-click it, and choose **Install from local bundle**.
 
+To help test what comes next, open **sk.meluzina.RenPyDeck-beta.flatpakref** from the same
+page instead. It installs the **beta** branch, built from the latest work and possibly
+broken, and Discover keeps it updated to each new beta. Regular installs never receive
+betas. The beta uses the same settings and saves as the release; uninstall it to go back.
+
 To play from **Gaming Mode**, add it to your Steam library while still in Desktop Mode:
 
 3. In Steam, choose **Games → Add a Non-Steam Game to My Library…**. RenPyDeck is already in
